@@ -10,6 +10,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import PageLoader from '../../components/ui/PageLoader';
 import PageHeader from '../shared/PageHeader';
+import { useAuthStore } from '../../store/authStore';
 import { useStudent } from './hooks/useStudent';
 
 const styles = StyleSheet.create({
@@ -86,7 +87,8 @@ const StudentIdPdf = ({
 );
 
 const StudentIDCard = () => {
-  const { studentId = 'stu-001' } = useParams();
+  const { studentId = '' } = useParams();
+  const schoolName = useAuthStore((state) => state.institution?.name) || 'School';
   const contentRef = useRef<HTMLDivElement>(null);
   const { data, isLoading, isError, refetch } = useStudent(studentId);
 
@@ -150,7 +152,7 @@ const StudentIDCard = () => {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.4em] text-brand-gold">EDUOVA</p>
                 <h2 className="mt-3 text-2xl font-semibold text-brand-navy">Student Identity Card</h2>
-                <p className="mt-2 text-sm text-slate-500">EDUOVA Academy</p>
+                <p className="mt-2 text-sm text-slate-500">{schoolName}</p>
               </div>
               <div className="rounded-2xl bg-brand-navy px-4 py-3 text-sm font-semibold text-white">
                 Verified

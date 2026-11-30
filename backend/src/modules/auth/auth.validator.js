@@ -31,4 +31,8 @@ module.exports = {
   twoFactorVerify: Joi.object({
     code: Joi.string().length(6).required(),
   }),
+  twoFactorDisable: Joi.object({
+    password: Joi.string().required(),
+    code: Joi.string().length(6).required(),
+  }),
 };

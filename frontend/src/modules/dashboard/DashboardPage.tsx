@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Baby, BellRing, FileText, Receipt, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -73,9 +74,13 @@ const DashboardPage = () => {
   const institutionLevels = getInstitutionLevels(institution);
   const isPureTertiaryWorkspace =
     institutionLevels.length === 1 && institutionLevels[0] === 'TR';
+  const [intakeSelection, setIntakeSelection] = useState<{ intakeId: string; years: number[] }>({
+    intakeId: 'all',
+    years: [],
+  });
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['dashboard-overview', institution?.id],
-    queryFn: eduovaApi.analytics.getOverview,
+    queryKey: ['dashboard-overview', institution?.id, intakeSelection.intakeId, intakeSelection.years.join(',')],
+    queryFn: () => eduovaApi.analytics.getOverview(intakeSelection),
     enabled: true,
   });
   const recentPayments = (data?.recentPayments as RecentPaymentRow[] | undefined) || [];
@@ -93,7 +98,7 @@ const DashboardPage = () => {
     return <ParentWorkspacePage />;
   }
 
-  if (isLoading) {
+  if (isLoading && !data) {
     return <PageLoader />;
   }
 
@@ -118,7 +123,7 @@ const DashboardPage = () => {
             : 'Institution performance at a glance across finance, academics, attendance, and daily operations.'
         }
       />
-      <IntakeReport />
+      <IntakeReport onChange={setIntakeSelection} />
       <div className="grid gap-5 xl:grid-cols-4">
         {(data.stats as DashboardStat[]).map((item) => (
           <Stat key={item.id} item={item} />

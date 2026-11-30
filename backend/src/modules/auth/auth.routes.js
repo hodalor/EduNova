@@ -18,7 +18,9 @@ router.use(authenticate, resolveInstitution, institutionGuard);
 router.post('/logout', controller.logout);
 router.post('/change-password', controller.changePassword);
 router.get('/me', controller.me);
+router.get('/2fa/status', controller.twoFactorStatus);
 router.post('/2fa/setup', controller.setupTwoFactor);
 router.post('/2fa/verify', controller.verifyTwoFactor);
+router.post('/2fa/disable', controller.disableTwoFactor);
 
 module.exports = router;

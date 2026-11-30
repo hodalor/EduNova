@@ -202,6 +202,8 @@ interface StudentLookupRow {
   student_number: string;
   className?: string;
   level?: string;
+  intake_id?: string | null;
+  intake_year?: number | null;
 }
 
 interface FinanceSettings {
@@ -242,6 +244,10 @@ const FinanceDashboardPage = () => {
   const canDirectorApprove = permissions.includes('finance_approve_director');
   const canAccountantApprove = permissions.includes('finance_approve_accountant');
   const [tab, setTab] = useState('invoices');
+  const [intakeSelection, setIntakeSelection] = useState<{ intakeId: string; years: number[] }>({
+    intakeId: 'all',
+    years: [],
+  });
 
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -374,6 +380,8 @@ const FinanceDashboardPage = () => {
         student_number: student.student_number,
         className: student.className,
         level: student.level,
+        intake_id: student.intake_id,
+        intake_year: student.intake_year,
       })),
     [studentsQuery.data]
   );
@@ -573,6 +581,29 @@ const FinanceDashboardPage = () => {
     onError: (error: unknown) => toast.error(resolveApiErrorMessage(error, 'Unable to delete payment term.')),
   });
 
+  const intakeStudentIds = useMemo(() => {
+    const filtering = intakeSelection.intakeId !== 'all' || intakeSelection.years.length > 0;
+    if (!filtering) return null;
+    return new Set(
+      students
+        .filter((student: StudentLookupRow) => {
+          const matchesIntake =
+            intakeSelection.intakeId === 'all' || student.intake_id === intakeSelection.intakeId;
+          const matchesYear =
+            !intakeSelection.years.length || intakeSelection.years.includes(Number(student.intake_year));
+          return matchesIntake && matchesYear;
+        })
+        .map((student: StudentLookupRow) => student.id)
+    );
+  }, [intakeSelection.intakeId, intakeSelection.years, students]);
+  const invoicesForIntake = useMemo(
+    () =>
+      intakeStudentIds
+        ? invoices.filter((invoice) => intakeStudentIds.has(String(invoice.student_id || '')))
+        : invoices,
+    [intakeStudentIds, invoices]
+  );
+
   const summary = useMemo(() => {
     const defaultLocalCurrency = financeSettingsQuery.data?.default_local_currency || '';
     const defaultInternationalCurrency =
@@ -592,7 +623,7 @@ const FinanceDashboardPage = () => {
       },
     };
 
-    invoices.forEach((inv) => {
+    invoicesForIntake.forEach((inv) => {
       const category =
         String(inv.student_category || 'local').trim().toLowerCase() === 'international'
           ? 'international'
@@ -604,7 +635,7 @@ const FinanceDashboardPage = () => {
       bucket.outstanding += Number(inv.net_balance ?? inv.balance ?? 0);
     });
 
-    const overdueCount = invoices.filter(
+    const overdueCount = invoicesForIntake.filter(
       (inv) =>
         (inv.status === 'overdue' ||
           (inv.due_date &&
@@ -612,11 +643,11 @@ const FinanceDashboardPage = () => {
             inv.due_date.slice(0, 10) < new Date().toISOString().slice(0, 10)))
     ).length;
     return { ...base, overdueCount };
-  }, [financeSettingsQuery.data?.default_international_currency, financeSettingsQuery.data?.default_local_currency, invoices]);
+  }, [financeSettingsQuery.data?.default_international_currency, financeSettingsQuery.data?.default_local_currency, invoicesForIntake]);
 
   const filteredInvoices = useMemo(() => {
     const q = searchInvoice.trim().toLowerCase();
-    return invoices.filter((inv) => {
+    return invoicesForIntake.filter((inv) => {
       if (statusFilter !== 'all' && inv.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -625,27 +656,36 @@ const FinanceDashboardPage = () => {
         String(inv.class_name || '').toLowerCase().includes(q)
       );
     });
-  }, [invoices, searchInvoice, statusFilter]);
+  }, [invoicesForIntake, searchInvoice, statusFilter]);
 
   const filteredPayments = useMemo(() => {
     const q = searchPayment.trim().toLowerCase();
-    if (!q) return payments;
-    return payments.filter((pay) =>
+    const invoiceIds = new Set(invoicesForIntake.map((invoice) => invoice.id));
+    const scoped = intakeStudentIds
+      ? payments.filter(
+          (pay) => intakeStudentIds.has(String(pay.student_id || '')) || invoiceIds.has(pay.invoice_id)
+        )
+      : payments;
+    if (!q) return scoped;
+    return scoped.filter((pay) =>
       [pay.receipt_number, pay.transaction_ref, pay.payment_method, pay.paid_at]
         .map((s) => String(s || '').toLowerCase())
         .some((s) => s.includes(q))
     );
-  }, [payments, searchPayment]);
+  }, [intakeStudentIds, invoicesForIntake, payments, searchPayment]);
 
   const filteredDebtors = useMemo(() => {
     const q = searchDebtor.trim().toLowerCase();
-    if (!q) return debtors;
-    return debtors.filter((d) =>
+    const scoped = intakeStudentIds
+      ? debtors.filter((debtor) => intakeStudentIds.has(String(debtor.student_id || '')))
+      : debtors;
+    if (!q) return scoped;
+    return scoped.filter((d) =>
       String(d.student_name || '')
         .toLowerCase()
         .includes(q)
     );
-  }, [debtors, searchDebtor]);
+  }, [debtors, intakeStudentIds, searchDebtor]);
 
   const directorQueue = useMemo(
     () => approvals.filter((item) => item.status === 'pending_director'),
@@ -837,7 +877,7 @@ const FinanceDashboardPage = () => {
         }
       />
 
-      <IntakeReport />
+      <IntakeReport onChange={setIntakeSelection} />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[

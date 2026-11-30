@@ -41,12 +41,22 @@ const createAuthController = (validators) => ({
     res.json({ success: true, data: await authService.verifyEmail(validate(validators.verifyEmail, req.body)) }),
   setupTwoFactor: async (req, res) =>
     res.json({ success: true, data: await authService.setupTwoFactor(req.user) }),
+  twoFactorStatus: async (req, res) =>
+    res.json({ success: true, data: await authService.twoFactorStatus(req.user) }),
   verifyTwoFactor: async (req, res) =>
     res.json({
       success: true,
       data: await authService.verifyTwoFactor({
         user: req.user,
         ...validate(validators.twoFactorVerify, req.body),
+      }),
+    }),
+  disableTwoFactor: async (req, res) =>
+    res.json({
+      success: true,
+      data: await authService.disableTwoFactor({
+        user: req.user,
+        ...validate(validators.twoFactorDisable, req.body),
       }),
     }),
 });

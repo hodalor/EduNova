@@ -10,6 +10,7 @@ import Input from '../../components/ui/Input';
 import MediaUploadField from '../../components/ui/MediaUploadField';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/Tabs';
 import PageHeader from '../shared/PageHeader';
+import TwoFactorCard from './TwoFactorCard';
 import { useAuthStore } from '../../store/authStore';
 import {
   getAcademicStructureLabel,
@@ -182,11 +183,12 @@ const SettingsWorkspacePage = () => {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="features">Features</TabsTrigger>
           <TabsTrigger value="branding">Branding</TabsTrigger>
           <TabsTrigger value="finance">Finance</TabsTrigger>
+          <TabsTrigger value="security">Security</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general" className="mt-6">
@@ -484,6 +486,9 @@ const SettingsWorkspacePage = () => {
               </div>
             </Card>
           </div>
+        </TabsContent>
+        <TabsContent value="security" className="mt-6">
+          <TwoFactorCard />
         </TabsContent>
       </Tabs>
     </div>

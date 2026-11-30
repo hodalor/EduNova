@@ -84,25 +84,61 @@ const databaseReady = () =>
       sequelize
   );
 
-const computeRealtimeOverview = async ({ institutionId }) => {
+const blankOverview = (todayIso, message) => ({
+  stats: [
+    { id: 'students', label: 'Total Students', value: '0', icon: 'Users', trend: { value: 0, direction: 'flat', label: 'This intake' } },
+    { id: 'collection', label: 'Fee Collection Rate', value: '0.0%', icon: 'Wallet', trend: { value: 0, direction: 'flat', label: 'This intake' } },
+    { id: 'attendance', label: "Today's Attendance", value: '0.0%', icon: 'ClipboardCheck', trend: { value: 0, direction: 'flat', label: 'Today only' } },
+    { id: 'staff', label: 'Active Staff', value: '0', icon: 'Briefcase', trend: { value: 0, direction: 'flat', label: 'All staff' } },
+  ],
+  revenueTrend: [],
+  enrollmentByLevel: [],
+  recentPayments: [],
+  alerts: [{ id: 'empty', type: 'Operations', severity: 'info', date: todayIso, message }],
+  finance: { totalInvoiced: 0, totalPaid: 0, collectionRate: 0 },
+});
+
+const intakeStudentIds = async (params = {}) => {
+  const intakeId = params.intake_id && params.intake_id !== 'all' ? String(params.intake_id) : '';
+  const years = String(params.years || '')
+    .split(',')
+    .map((item) => Number(String(item).trim()))
+    .filter((item) => Number.isInteger(item) && item > 0);
+  if (!intakeId && !years.length) return null;
+  const { loadInstitution, ensureUniversitySettings, studentRows } = require('../university/university.service');
+  const institution = await loadInstitution();
+  const settings = ensureUniversitySettings(institution.settings);
+  return studentRows(settings)
+    .filter((row) => {
+      const matchesIntake = !intakeId || row.intake_id === intakeId;
+      const matchesYear = !years.length || years.includes(Number(row.intake_year));
+      return matchesIntake && matchesYear && row.student_id;
+    })
+    .map((row) => row.student_id);
+};
+
+const computeRealtimeOverview = async ({ params = {} }) => {
   const now = new Date();
   const todayIso = now.toISOString().slice(0, 10);
-  const baseWhere = { };
+  if (!databaseReady()) {
+    return blankOverview(todayIso, 'School records are not available yet.');
+  }
+  const matchedStudentIds = await intakeStudentIds(params);
+  const scoped = Array.isArray(matchedStudentIds);
+  const studentIds = scoped && matchedStudentIds.length
+    ? matchedStudentIds
+    : ['00000000-0000-0000-0000-000000000000'];
+  const baseWhere = scoped ? { id: { [Op.in]: studentIds } } : {};
+  const invoiceWhere = scoped ? { student_id: { [Op.in]: studentIds } } : {};
 
-  const totalStudents = databaseReady()
-    ? await models.Student.count({ where: baseWhere })
-    : store.students.list.filter((s) => true).length;
+  const totalStudents = await models.Student.count({ where: baseWhere });
 
-  const staffRoles = ['institution_admin', 'teacher', 'accountant', 'librarian'];
-  const totalStaff = databaseReady()
-    ? await models.User.count({
-        where: {
-          role: { [Op.in]: staffRoles },
-        },
-      })
-    : store.users.list.filter(
-        (u) => staffRoles.includes(u.role)
-      ).length;
+  const staffRoles = ['institution_admin', 'teacher', 'principal_lecturer', 'accountant', 'librarian'];
+  const totalStaff = await models.User.count({
+    where: {
+      role: { [Op.in]: staffRoles },
+    },
+  });
 
   let attendanceRate = 0;
   if (databaseReady()) {
@@ -113,7 +149,7 @@ const computeRealtimeOverview = async ({ institutionId }) => {
           model: models.Student,
           as: 'student',
           required: true,
-          where: { },
+          where: baseWhere,
           attributes: ['id'],
         },
         {
@@ -145,7 +181,7 @@ const computeRealtimeOverview = async ({ institutionId }) => {
     try {
       const [invoiceRows, paymentsRows] = await Promise.all([
         models.StudentInvoice.findAll({
-          where: baseWhere,
+          where: invoiceWhere,
           include: [
             {
               model: models.Student,
@@ -157,6 +193,7 @@ const computeRealtimeOverview = async ({ institutionId }) => {
           order: [['created_at', 'DESC']],
         }),
         models.Payment.findAll({
+          where: invoiceWhere,
           include: [
             {
               model: models.StudentInvoice,
@@ -234,11 +271,10 @@ const computeRealtimeOverview = async ({ institutionId }) => {
   }
 
   const months = [];
-  const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
   for (let i = 5; i >= 0; i -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     months.push({
-      label: monthLabels[d.getMonth()],
+      label: d.toLocaleString('en-US', { month: 'short' }),
       start: new Date(d.getFullYear(), d.getMonth(), 1).toISOString(),
       end: new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59).toISOString(),
     });
@@ -247,12 +283,25 @@ const computeRealtimeOverview = async ({ institutionId }) => {
   const revenueTrend = [];
   if (databaseReady() && models.Payment) {
     for (const m of months) {
-      const monthTotal = await models.Payment.sum('amount', {
-        where: {
-          paid_at: { [Op.between]: [m.start, m.end] },
-        },
-      }).catch(() => 0);
-      revenueTrend.push({ month: m.label, revenue: Number(monthTotal) || 0 });
+      const [monthTotal, monthBilled] = await Promise.all([
+        models.Payment.sum('amount', {
+          where: {
+            ...invoiceWhere,
+            paid_at: { [Op.between]: [m.start, m.end] },
+          },
+        }).catch(() => 0),
+        models.StudentInvoice.sum('total_amount', {
+          where: {
+            ...invoiceWhere,
+            created_at: { [Op.between]: [m.start, m.end] },
+          },
+        }).catch(() => 0),
+      ]);
+      revenueTrend.push({
+        month: m.label,
+        revenue: Number(monthTotal) || 0,
+        billed: Number(monthBilled) || 0,
+      });
     }
   } else {
     for (const m of months) {
@@ -334,14 +383,14 @@ const computeRealtimeOverview = async ({ institutionId }) => {
         label: 'Total Students',
         value: formatNumber(totalStudents),
         icon: 'Users',
-        trend: { value: 0, direction: 'flat', label: 'No prior period' },
+        trend: { value: 0, direction: 'flat', label: scoped ? 'This intake' : 'All intakes' },
       },
       {
         id: 'collection',
         label: 'Fee Collection Rate',
         value: formatPercent(collectionRate),
         icon: 'Wallet',
-        trend: { value: 0, direction: 'flat', label: 'No prior period' },
+        trend: { value: 0, direction: 'flat', label: scoped ? 'This intake' : 'All intakes' },
       },
       {
         id: 'attendance',
@@ -355,7 +404,7 @@ const computeRealtimeOverview = async ({ institutionId }) => {
         label: 'Active Staff',
         value: formatNumber(totalStaff),
         icon: 'Briefcase',
-        trend: { value: 0, direction: 'flat', label: 'All time' },
+        trend: { value: 0, direction: 'flat', label: 'All staff' },
       },
     ],
     revenueTrend,
@@ -376,7 +425,7 @@ const getOverview = async ({ institutionId, params = {} }) =>
     endpoint: 'overview',
     params,
     ttl: ttlMap.overview,
-    producer: () => computeRealtimeOverview({ institutionId }),
+    producer: () => computeRealtimeOverview({ params }),
   });
 
 const buildRecentMonthWindows = (count = 6) => {

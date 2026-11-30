@@ -186,10 +186,14 @@ const normalizeDashboardOverview = (payload: unknown) => {
     ? raw.revenueTrend.map((entry) => {
         const item = asRecord(entry);
         const revenue = asNumber(item.revenue);
+        const billed =
+          item.billed === undefined || item.billed === null || item.billed === ''
+            ? 0
+            : asNumber(item.billed);
         return {
           name: asString(item.name, asString(item.month, '')),
           revenue,
-          billed: asNumber(item.billed) || revenue,
+          billed,
         };
       })
     : [];
@@ -255,10 +259,17 @@ export const eduovaApi = {
     login: async (payload: {
       identity: string;
       password: string;
+      otp_code?: string;
     }): Promise<LoginResponse> => {
       const { data } = await authApi.post('/auth/login', payload);
       return data.data || data;
     },
+    twoFactorStatus: async () => (await axiosInstance.get('/auth/2fa/status')).data.data,
+    twoFactorSetup: async () => (await axiosInstance.post('/auth/2fa/setup')).data.data,
+    twoFactorVerify: async (code: string) =>
+      (await axiosInstance.post('/auth/2fa/verify', { code })).data.data,
+    twoFactorDisable: async (payload: { password: string; code: string }) =>
+      (await axiosInstance.post('/auth/2fa/disable', payload)).data.data,
     superAdminLogin: async (payload: {
       identity: string;
       password: string;
@@ -268,8 +279,17 @@ export const eduovaApi = {
     },
   },
   analytics: {
-    getOverview: async () =>
-      normalizeDashboardOverview((await axiosInstance.get('/analytics/overview')).data.data),
+    getOverview: async (selection?: { intakeId?: string; years?: number[] }) =>
+      normalizeDashboardOverview(
+        (
+          await axiosInstance.get('/analytics/overview', {
+            params: {
+              intake_id: selection?.intakeId || 'all',
+              years: (selection?.years || []).join(','),
+            },
+          })
+        ).data.data
+      ),
     getFinance: async () => {
       try {
         const response = await axiosInstance.get('/analytics/finance/revenue');

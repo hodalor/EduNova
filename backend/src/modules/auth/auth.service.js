@@ -151,13 +151,16 @@ const login = async ({ email, identity, password, otp_code }) => {
 
   if (user['2fa_enabled']) {
     if (!otp_code) {
-      throw Object.assign(new Error('Two-factor authentication code is required.'), { status: 400 });
+      throw Object.assign(new Error('Enter the 6-digit code from your authenticator app.'), {
+        status: 400,
+        code: 'TWO_FACTOR_REQUIRED',
+      });
     }
 
     const verified = speakeasy.totp.verify({
       secret: user['2fa_secret'],
       encoding: 'base32',
-      token: otp_code,
+      token: String(otp_code).replace(/\s/g, ''),
       window: 1,
     });
 
@@ -489,7 +492,16 @@ const verifyEmail = async ({ token }) => {
 };
 
 const setupTwoFactor = async (user) => {
-  const secret = speakeasy.generateSecret({ name: `EDUOVA (${user.email})` });
+  if (user['2fa_enabled']) {
+    throw Object.assign(new Error('Two-step verification is already on. Turn it off before setting it up again.'), {
+      status: 400,
+    });
+  }
+  const secret = speakeasy.generateSecret({
+    name: `EduNOVA (${user.email})`,
+    issuer: 'EduNOVA',
+    length: 20,
+  });
   await user.update({ '2fa_secret': secret.base32, '2fa_enabled': false });
 
   const qr_code = await QRCode.toDataURL(secret.otpauth_url);
@@ -502,22 +514,51 @@ const setupTwoFactor = async (user) => {
   };
 };
 
+const twoFactorStatus = async (user) => ({
+  enabled: Boolean(user['2fa_enabled']),
+});
+
 const verifyTwoFactor = async ({ user, code }) => {
+  if (!user['2fa_secret']) {
+    throw Object.assign(new Error('Start setup before confirming a code.'), { status: 400 });
+  }
   const verified = speakeasy.totp.verify({
     secret: user['2fa_secret'],
     encoding: 'base32',
-    token: code,
+    token: String(code || '').replace(/\s/g, ''),
     window: 1,
   });
 
   if (!verified) {
-    throw Object.assign(new Error('Invalid two-factor code.'), { status: 400 });
+    throw Object.assign(new Error('That code does not match the authenticator app. Wait for the next code and try again.'), { status: 400 });
   }
 
   await user.update({ '2fa_enabled': true });
   logger.info('2FA enabled', { user_id: user.id });
 
-  return { success: true };
+  return { success: true, enabled: true };
+};
+
+const disableTwoFactor = async ({ user, password, code }) => {
+  if (!user['2fa_enabled']) {
+    return { success: true, enabled: false };
+  }
+  const valid = await comparePassword(password, user.password_hash);
+  if (!valid) {
+    throw Object.assign(new Error('Current password is incorrect.'), { status: 400 });
+  }
+  const verified = speakeasy.totp.verify({
+    secret: user['2fa_secret'],
+    encoding: 'base32',
+    token: String(code || '').replace(/\s/g, ''),
+    window: 1,
+  });
+  if (!verified) {
+    throw Object.assign(new Error('That authenticator code is not valid.'), { status: 400 });
+  }
+  await user.update({ '2fa_enabled': false, '2fa_secret': null });
+  logger.info('2FA disabled', { user_id: user.id });
+  return { success: true, enabled: false };
 };
 
 module.exports = {
@@ -531,5 +572,7 @@ module.exports = {
   issueEmailVerification,
   verifyEmail,
   setupTwoFactor,
+  twoFactorStatus,
   verifyTwoFactor,
+  disableTwoFactor,
 };
