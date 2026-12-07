@@ -17,6 +17,7 @@ const attendanceRoutes = require('./modules/attendance/attendance.routes');
 const authRoutes = require('./modules/auth/auth.routes');
 const communicationRoutes = require('./modules/communication/communication.routes');
 const financeRoutes = require('./modules/finance/finance.routes');
+const zanacoRoutes = require('./modules/finance/zanacoBillMuster.routes');
 const learningRoutes = require('./modules/learning/learning.routes');
 const mediaRoutes = require('./modules/media/media.routes');
 const superAdminRoutes = require('./modules/super-admin/super-admin.routes');
@@ -69,6 +70,11 @@ const createApp = () => {
       max: env.NODE_ENV === 'production' ? 200 : 1000,
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req) =>
+        req.path.startsWith('/api/checkstudent') ||
+        req.path.startsWith('/api/zanaco') ||
+        req.path.startsWith('/api/v1/checkstudent') ||
+        req.path.startsWith('/api/v1/zanaco'),
       message: {
         success: false,
         message: 'Too many requests, please try again later.',
@@ -94,6 +100,8 @@ const createApp = () => {
     });
   });
 
+  app.use('/api', zanacoRoutes);
+  app.use('/api/v1', zanacoRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/super-admin', superAdminRoutes);
   app.use('/api/communication', communicationRoutes);

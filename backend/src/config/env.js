@@ -56,6 +56,10 @@ const schema = Joi.object({
     .default('https://eduova.netlify.app'),
   CORS_ORIGINS: Joi.string().allow('').optional(),
   MOBILE_API_KEY: Joi.string().required(),
+  ZANACO_BILLER_ID: Joi.string().allow('').optional(),
+  ZANACO_USERNAME: Joi.string().allow('').optional(),
+  ZANACO_PASSWORD: Joi.string().allow('').optional(),
+  ZANACO_XML_KEY: Joi.string().allow('').optional(),
   MAX_FILE_SIZE: Joi.number().integer().positive().default(5242880),
 }).unknown();
 
