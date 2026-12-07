@@ -9,8 +9,12 @@ export const useCreateStudent = () => {
 
   return useMutation({
     mutationFn: eduovaApi.students.create,
-    onSuccess: () => {
-      toast.success('Student enrollment submitted successfully.');
+    onSuccess: (student: { already_enrolled?: boolean }) => {
+      toast.success(
+        student?.already_enrolled
+          ? 'This applicant is now linked to the existing student record.'
+          : 'Student enrollment submitted successfully.'
+      );
       void queryClient.invalidateQueries({ queryKey: ['students'] });
     },
     onError: (error: unknown) => {

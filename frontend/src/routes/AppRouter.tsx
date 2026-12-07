@@ -48,6 +48,8 @@ const LectureTimetablePage = lazy(() => import('../modules/university/LectureTim
 const ResultApprovalPage = lazy(() => import('../modules/university/ResultApprovalPage'));
 const ExamDocketPage = lazy(() => import('../modules/university/ExamDocketPage'));
 const ConfirmationSlipPage = lazy(() => import('../modules/university/ConfirmationSlipPage'));
+const TranscriptQueuePage = lazy(() => import('../modules/university/TranscriptQueuePage'));
+const TranscriptRequestPage = lazy(() => import('../modules/university/TranscriptRequestPage'));
 const AttendanceTakingPage = lazy(() => import('../modules/attendance/AttendanceTakingPage'));
 const AttendanceReportPage = lazy(() => import('../modules/attendance/AttendanceReportPage'));
 const TimetableViewPage = lazy(() => import('../modules/timetable/TimetableViewPage'));
@@ -253,6 +255,22 @@ const AppRouter = () => {
               element={
                 <ProtectedRoute allowedRoles={['institution_admin', 'student', 'accountant']}>
                   <ConfirmationSlipPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/exams/transcripts"
+              element={
+                <ProtectedRoute allowedRoles={['institution_admin', 'principal_lecturer']}>
+                  <TranscriptQueuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/transcript"
+              element={
+                <ProtectedRoute allowedRoles={['student']}>
+                  <TranscriptRequestPage />
                 </ProtectedRoute>
               }
             />

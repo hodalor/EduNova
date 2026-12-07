@@ -989,7 +989,7 @@ const StudentDetailPage = () => {
             ) : (
               <EmptyState
                 title="No transcript yet"
-                message="This tertiary student does not have a generated transcript record yet."
+                message="The student can request a transcript from their portal. Generate it from Exams, then print this letterhead."
               />
             )}
           </div>

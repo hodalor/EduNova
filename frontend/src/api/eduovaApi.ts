@@ -643,6 +643,12 @@ export const eduovaApi = {
     confirmationSlip: async (studentId?: string) =>
       (await axiosInstance.get('/v1/university/exams/confirmation', { params: { student_id: studentId } })).data.data,
     lectureTimetable: async () => (await axiosInstance.get('/v1/university/exams/lectures')).data.data,
+    transcriptRequests: async () =>
+      (await axiosInstance.get('/v1/university/transcript-requests')).data.data,
+    requestTranscript: async (payload: { note?: string }) =>
+      (await axiosInstance.post('/v1/university/transcript-requests', payload)).data.data,
+    generateTranscript: async (id: string) =>
+      (await axiosInstance.post(`/v1/university/transcript-requests/${id}/generate`)).data.data,
   },
   tertiary: {
     overview: async () => (await axiosInstance.get('/v1/tertiary/overview')).data.data,

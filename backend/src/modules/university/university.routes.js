@@ -41,6 +41,17 @@ router.delete('/exams/sittings/:id', authorize(['institution_admin']), controlle
 router.get('/exams/docket', authorize(['institution_admin', 'student']), controller.examDocket);
 router.get('/exams/confirmation', authorize(['institution_admin', 'student', 'accountant']), controller.confirmationSlip);
 router.get('/exams/lectures', authorize(readers), controller.lectureTimetable);
+router.get(
+  '/transcript-requests',
+  authorize(['institution_admin', 'principal_lecturer', 'student']),
+  controller.listTranscriptRequests
+);
+router.post('/transcript-requests', authorize(['student']), controller.requestTranscript);
+router.post(
+  '/transcript-requests/:id/generate',
+  authorize(['institution_admin', 'principal_lecturer']),
+  controller.generateTranscript
+);
 router.patch('/results/weights', authorize(['institution_admin']), controller.updateWeights);
 
 module.exports = router;

@@ -47,6 +47,8 @@ const ensureUniversitySettings = (settings) => {
   next.academics.exam_windows = next.academics.exam_windows || [];
   next.academics.exam_sittings = next.academics.exam_sittings || [];
   next.academics.lecture_slots = next.academics.lecture_slots || [];
+  next.tertiary.transcripts = next.tertiary.transcripts || [];
+  next.tertiary.transcript_requests = next.tertiary.transcript_requests || [];
   next.communication = next.communication || {};
   next.communication.notices = next.communication.notices || [];
   next.communication.blasts = next.communication.blasts || [];
@@ -623,4 +625,5 @@ module.exports = {
   saveSettings,
   todayInSchool,
   studentRows,
+  buildResults,
 };

@@ -1284,53 +1284,159 @@ const createStudentInDatabase = async ({ institutionId, payload, actorId, ip }) 
     const admissionNumber =
       payload.admission_number ||
       `${String(institution.code || 'EDU').toUpperCase()}-${String(nextSequence + 1).padStart(4, '0')}`;
+    const schoolCode = String(institution.code || 'edu').toLowerCase();
     const studentEmail =
       String(payload.email || '').trim().toLowerCase() ||
-      `student.${studentNumber.toLowerCase()}@${String(institution.code || 'edu').toLowerCase()}.local`;
+      `student.${studentNumber.toLowerCase()}@${schoolCode}.local`;
 
-    const studentUser = await models.User.create(
-      {
+    const findUserByEmail = (email) =>
+      models.User.findOne({
+        where: sequelize.where(
+          sequelize.fn('lower', sequelize.col('email')),
+          String(email || '').trim().toLowerCase()
+        ),
+        transaction,
+        paranoid: false,
+      });
+    const releaseEmail = (user) =>
+      user.update(
+        { email: `retired.${user.id}@archived.local` },
+        { transaction, paranoid: false }
+      );
+
+    let studentUser = await findUserByEmail(studentEmail);
+    if (studentUser?.deleted_at) {
+      await releaseEmail(studentUser);
+      studentUser = null;
+    }
+
+    let existingStudent = null;
+    if (studentUser) {
+      existingStudent = await models.Student.findOne({
+        where: { user_id: studentUser.id },
+        transaction,
+        paranoid: false,
+      });
+      if (existingStudent?.deleted_at) {
+        await releaseEmail(studentUser);
+        studentUser = null;
+        existingStudent = null;
+      }
+    }
+
+    if (existingStudent) {
+      if (payload.application_id) {
+        const applicationIndex = (settings.admissions.applications || []).findIndex(
+          (item) => item.id === payload.application_id
+        );
+        if (applicationIndex >= 0) {
+          settings.admissions.applications[applicationIndex] = {
+            ...settings.admissions.applications[applicationIndex],
+            status: 'enrolled',
+            student_id: existingStudent.id,
+            enrolled_at:
+              settings.admissions.applications[applicationIndex].enrolled_at ||
+              new Date().toISOString(),
+          };
+          await institution.update({ settings }, { transaction });
+        }
+      }
+      await transaction.commit();
+      return {
+        id: existingStudent.id,
+        student_number: existingStudent.student_number,
+        admission_number: existingStudent.admission_number,
+        name: `${studentUser.first_name || first_name} ${studentUser.last_name || last_name}`.trim(),
+        level: levelCode,
+        className: null,
+        status: existingStudent.status,
         email: studentEmail,
-        phone: payload.phone || null,
-        password_hash: await hashPassword(payload.temporary_password || studentNumber),
-        role: 'student',
-        first_name,
-        last_name,
-        profile_photo: payload.photo_url || null,
-        is_active: true,
-      },
-      { transaction }
-    );
+        photo: existingStudent.photo_url || payload.photo_url || null,
+        already_enrolled: true,
+      };
+    }
+
+    if (studentUser && studentUser.role !== 'student') {
+      const roleLabel = String(studentUser.role || 'user').replace(/_/g, ' ');
+      throw Object.assign(
+        new Error(
+          `This email already belongs to a ${roleLabel} account. Use a different email for the student portal.`
+        ),
+        { statusCode: 409 }
+      );
+    }
+
+    if (!studentUser) {
+      studentUser = await models.User.create(
+        {
+          email: studentEmail,
+          phone: payload.phone || null,
+          password_hash: await hashPassword(payload.temporary_password || studentNumber),
+          role: 'student',
+          first_name,
+          last_name,
+          profile_photo: payload.photo_url || null,
+          is_active: true,
+        },
+        { transaction }
+      );
+    } else if (payload.temporary_password) {
+      studentUser.password_hash = await hashPassword(payload.temporary_password);
+      studentUser.first_name = first_name || studentUser.first_name;
+      studentUser.last_name = last_name || studentUser.last_name;
+      await studentUser.save({ transaction });
+    }
 
     let guardian = null;
     if (payload.guardian_name || payload.guardianName || payload.guardian_phone || payload.guardianPhone) {
       const guardianName = String(payload.guardian_name || payload.guardianName || 'Guardian').trim();
       const guardianParts = guardianName.split(/\s+/).filter(Boolean);
       const guardianPhone = payload.guardian_phone || payload.guardianPhone || null;
-      const guardianUser = await models.User.create(
-        {
-          email:
-            payload.guardian_email ||
-            `parent.${studentNumber.toLowerCase()}@${String(institution.code || 'edu').toLowerCase()}.local`,
-          phone: guardianPhone,
-          password_hash: await hashPassword(payload.guardian_temporary_password || studentNumber),
-          role: 'parent',
-          first_name: guardianParts[0] || 'Guardian',
-          last_name: guardianParts.slice(1).join(' ') || 'Account',
-          is_active: true,
-        },
-        { transaction }
-      );
+      let guardianEmail =
+        String(payload.guardian_email || '').trim().toLowerCase() ||
+        `parent.${studentNumber.toLowerCase()}@${schoolCode}.local`;
+      if (guardianEmail === studentEmail) {
+        guardianEmail = `parent.${studentNumber.toLowerCase()}@${schoolCode}.local`;
+      }
+      let guardianUser = await findUserByEmail(guardianEmail);
+      if (guardianUser?.deleted_at) {
+        await releaseEmail(guardianUser);
+        guardianUser = null;
+      }
+      if (guardianUser && (guardianUser.id === studentUser.id || guardianUser.role !== 'parent')) {
+        guardianEmail = `parent.${studentNumber.toLowerCase()}.${String(studentUser.id).slice(0, 8)}@${schoolCode}.local`;
+        guardianUser = null;
+      }
+      if (!guardianUser) {
+        guardianUser = await models.User.create(
+          {
+            email: guardianEmail,
+            phone: guardianPhone,
+            password_hash: await hashPassword(payload.guardian_temporary_password || studentNumber),
+            role: 'parent',
+            first_name: guardianParts[0] || 'Guardian',
+            last_name: guardianParts.slice(1).join(' ') || 'Account',
+            is_active: true,
+          },
+          { transaction }
+        );
+      }
 
-      guardian = await models.Guardian.create(
-        {
-          user_id: guardianUser.id,
-          relation_to_student: payload.guardian_relation || 'Guardian',
-          emergency_contact: guardianPhone,
-          address: payload.guardian_address || null,
-        },
-        { transaction }
-      );
+      guardian = await models.Guardian.findOne({
+        where: { user_id: guardianUser.id },
+        transaction,
+      });
+      if (!guardian) {
+        guardian = await models.Guardian.create(
+          {
+            user_id: guardianUser.id,
+            relation_to_student: payload.guardian_relation || 'Guardian',
+            emergency_contact: guardianPhone,
+            address: payload.guardian_address || null,
+          },
+          { transaction }
+        );
+      }
     }
 
     const student = await models.Student.create(

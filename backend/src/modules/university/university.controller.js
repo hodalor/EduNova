@@ -1,5 +1,6 @@
 const universityService = require('./university.service');
 const exams = require('./university.exams');
+const transcripts = require('./university.transcripts');
 
 const wrap = (handler) => async (req, res) =>
   res.json({
@@ -46,4 +47,9 @@ module.exports = {
   examDocket: wrap((req) => exams.examDocket({ user: req.user, studentId: req.query.student_id })),
   confirmationSlip: wrap((req) => exams.confirmationSlip({ user: req.user, studentId: req.query.student_id })),
   lectureTimetable: wrap((req) => exams.lectureTimetableForStudent({ user: req.user })),
+  listTranscriptRequests: wrap((req) => transcripts.listTranscriptRequests({ user: req.user })),
+  requestTranscript: wrap((req) => transcripts.requestTranscript({ user: req.user, payload: req.body })),
+  generateTranscript: wrap((req) =>
+    transcripts.generateTranscript({ user: req.user, requestId: req.params.id })
+  ),
 };
