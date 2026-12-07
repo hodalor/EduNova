@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
+import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import {
   BadgeCheck,
@@ -249,6 +250,7 @@ const FinanceDashboardPage = () => {
     years: [],
   });
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [termOpen, setTermOpen] = useState(false);
@@ -838,9 +840,40 @@ const FinanceDashboardPage = () => {
         requiresApproval: false,
         proofReference: '',
       });
+    } else {
+      paymentForm.reset({
+        invoiceId: '',
+        amount: 0,
+        paymentMethod: 'cash',
+        transactionRef: '',
+        paidAt: new Date().toISOString().slice(0, 10),
+        notes: '',
+        requiresApproval: false,
+        proofReference: '',
+      });
     }
     setPaymentOpen(true);
   };
+
+  // Deep-link from Student Detail → Finance (Record Payment)
+  useEffect(() => {
+    const shouldOpen = searchParams.get('recordPayment') === '1';
+    if (!shouldOpen || invoicesLoading) return;
+
+    const studentId = searchParams.get('studentId') || '';
+    const unpaid = invoices.filter((inv) => Number(inv.net_balance ?? inv.balance ?? 0) > 0);
+    const match = studentId
+      ? unpaid.find((inv) => String(inv.student_id || '') === studentId)
+      : unpaid[0];
+
+    setTab('invoices');
+    openPaymentModal(match);
+    const next = new URLSearchParams(searchParams);
+    next.delete('recordPayment');
+    next.delete('studentId');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when invoices land / query asks to open
+  }, [searchParams, invoices, invoicesLoading]);
 
   if (invoicesLoading && paymentsLoading && debtorsLoading && termsLoading) {
     return <PageLoader />;

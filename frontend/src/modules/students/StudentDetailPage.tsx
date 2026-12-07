@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileBadge2, PencilLine } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { eduovaApi } from '../../api/eduovaApi';
@@ -227,6 +227,7 @@ const findStudentDocumentUrl = (documents: StudentDetail['documents'], documentI
 const StudentDetailPage = () => {
   const { studentId = 'stu-001' } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const initialTab = location.hash.replace('#', '').trim() || 'profile';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isEditing, setIsEditing] = useState(false);
@@ -1325,7 +1326,15 @@ const StudentDetailPage = () => {
                       ? 'This learner has a positive finance credit that can offset the next invoice.'
                       : 'No outstanding balance at the moment.'}
                 </div>
-                <Button>Record Payment</Button>
+                <Button
+                  onClick={() =>
+                    navigate(
+                      `/finance?recordPayment=1&studentId=${encodeURIComponent(data.id)}#invoices`
+                    )
+                  }
+                >
+                  Record Payment
+                </Button>
               </div>
             </Card>
           </div>
