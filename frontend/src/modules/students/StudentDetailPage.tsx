@@ -257,6 +257,7 @@ const StudentDetailPage = () => {
   const [idCardFrontUrl, setIdCardFrontUrl] = useState('');
   const [idCardBackUrl, setIdCardBackUrl] = useState('');
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentProofUrl, setPaymentProofUrl] = useState('');
   const [paymentForm, setPaymentForm] = useState({
     invoiceId: '',
     amount: '',
@@ -274,11 +275,14 @@ const StudentDetailPage = () => {
         payment_method: paymentForm.paymentMethod,
         transaction_ref: paymentForm.transactionRef || undefined,
         paid_at: paymentForm.paidAt,
-        notes: paymentForm.notes || undefined,
+        notes: [paymentForm.notes || null, paymentProofUrl ? `Proof: ${paymentProofUrl}` : null]
+          .filter(Boolean)
+          .join(' | ') || undefined,
       }),
     onSuccess: () => {
       toast.success('Payment recorded.');
       setPaymentOpen(false);
+      setPaymentProofUrl('');
       void queryClient.invalidateQueries({ queryKey: ['student', studentId] });
       void queryClient.invalidateQueries({ queryKey: ['finance-invoices'] });
       void queryClient.invalidateQueries({ queryKey: ['finance-payments'] });
@@ -1454,7 +1458,10 @@ const StudentDetailPage = () => {
       </Tabs>
       <Modal
         open={paymentOpen}
-        onOpenChange={setPaymentOpen}
+        onOpenChange={(open) => {
+          setPaymentOpen(open);
+          if (!open) setPaymentProofUrl('');
+        }}
         title="Record Payment"
         description={`Record a payment for ${data.name}.`}
       >
@@ -1468,6 +1475,10 @@ const StudentDetailPage = () => {
             }
             if (!Number(paymentForm.amount)) {
               toast.error('Enter the amount received.');
+              return;
+            }
+            if (!paymentProofUrl) {
+              toast.error('Upload the proof of payment image before recording this payment.');
               return;
             }
             recordPayment.mutate();
@@ -1535,6 +1546,13 @@ const StudentDetailPage = () => {
             label="Notes"
             value={paymentForm.notes}
             onChange={(event) => setPaymentForm((current) => ({ ...current, notes: event.target.value }))}
+          />
+          <MediaUploadField
+            label="Proof of payment"
+            folder="payment-proofs"
+            value={paymentProofUrl}
+            helperText="Upload the deposit slip or mobile-money screenshot."
+            onUploaded={(uploaded) => setPaymentProofUrl(uploaded?.url || '')}
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setPaymentOpen(false)}>

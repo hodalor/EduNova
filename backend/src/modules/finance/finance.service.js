@@ -587,6 +587,35 @@ const createInvoice = async ({ institutionId, userId, payload, ip }) => {
   return invoice;
 };
 
+const nextReceiptNumber = async (transaction) => {
+  const rows = models.Payment
+    ? await models.Payment.findAll({
+        attributes: ['receipt_number'],
+        transaction,
+        paranoid: false,
+      })
+    : [];
+  const year = new Date().getFullYear();
+  const prefix = `RCT-${year}-`;
+  const used = new Set(rows.map((row) => String(row.receipt_number || '').toUpperCase()));
+  let sequence = 0;
+  used.forEach((value) => {
+    if (!value.startsWith(prefix)) {
+      return;
+    }
+    const match = value.match(/(\d+)\s*$/);
+    if (match) {
+      sequence = Math.max(sequence, Number(match[1]));
+    }
+  });
+  let receipt = '';
+  do {
+    sequence += 1;
+    receipt = createSequence('RCT', new Date(), sequence, 4).toUpperCase();
+  } while (used.has(receipt));
+  return receipt;
+};
+
 const recordPayment = async ({ institutionId, userId, payload, ip }) => {
   const amount = Number(payload.amount || 0);
   let invoice;
@@ -633,27 +662,55 @@ const recordPayment = async ({ institutionId, userId, payload, ip }) => {
         }
       }
 
-      const payment = await models.Payment.create(
-        {
-          invoice_id: invoiceModel.id,
-          student_id: invoiceModel.student_id,
-          amount,
-          payment_method: payload.payment_method || 'cash',
-          transaction_ref: payload.transaction_ref || null,
-          receipt_number:
-            payload.receipt_number || createSequence('RCT', new Date(), (store.finance.payments.length || 0) + 1, 3),
-          paid_at: payload.paid_at || new Date().toISOString(),
-          received_by: userId,
-          notes:
-            paymentState.excess_amount > 0
-              ? [payload.notes || null, `Excess credited: ${paymentState.excess_amount}`]
+      const requestedRef = String(payload.transaction_ref || '').trim();
+      let transactionRef = requestedRef || null;
+      if (transactionRef) {
+        const existingRef = await models.Payment.findOne({
+          where: { transaction_ref: transactionRef },
+          transaction: tx,
+          paranoid: false,
+        });
+        if (existingRef) {
+          transactionRef = null;
+        }
+      }
+
+      let receiptNumber = payload.receipt_number || (await nextReceiptNumber(tx));
+      let payment;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          payment = await models.Payment.create(
+            {
+              invoice_id: invoiceModel.id,
+              student_id: invoiceModel.student_id,
+              amount,
+              payment_method: payload.payment_method || 'cash',
+              transaction_ref: transactionRef,
+              receipt_number: receiptNumber,
+              paid_at: payload.paid_at || new Date().toISOString(),
+              received_by: userId,
+              notes:
+                [
+                  payload.notes || null,
+                  requestedRef && !transactionRef ? `Reference already used: ${requestedRef}` : null,
+                  paymentState.excess_amount > 0 ? `Excess credited: ${paymentState.excess_amount}` : null,
+                ]
                   .filter(Boolean)
-                  .join(' | ')
-              : payload.notes || null,
-          is_verified: true,
-        },
-        { transaction: tx }
-      );
+                  .join(' | ') || null,
+              is_verified: true,
+            },
+            { transaction: tx }
+          );
+          break;
+        } catch (error) {
+          const detail = `${error?.message || ''} ${error?.parent?.detail || ''} ${error?.parent?.constraint || ''}`;
+          if (attempt < 2 && /receipt_number/i.test(detail)) {
+            receiptNumber = await nextReceiptNumber(tx);
+            continue;
+          }
+          throw error;
+        }
+      }
       await tx.commit();
       invoice = invoiceModel.toJSON();
       const paymentJson = payment.toJSON();
@@ -696,7 +753,7 @@ const recordPayment = async ({ institutionId, userId, payload, ip }) => {
     amount,
     payment_method: payload.payment_method || 'cash',
     transaction_ref: payload.transaction_ref || null,
-    receipt_number: createSequence('RCT', new Date(), (store.finance.payments.length || 0) + 1, 3),
+    receipt_number: await nextReceiptNumber(),
     paid_at: payload.paid_at || new Date().toISOString(),
     received_by: userId,
     notes:
@@ -979,6 +1036,14 @@ const initiatePaymentApproval = async ({ institutionId, userId, payload, ip }) =
     throw Object.assign(new Error('Invoice not found.'), { statusCode: 404 });
   }
 
+  const proofUrl = String(payload.proof_url || '').trim();
+  if (!proofUrl) {
+    throw Object.assign(
+      new Error('Upload the proof of payment image before sending this for approval.'),
+      { statusCode: 400 }
+    );
+  }
+
   const approval = {
     id: `payapp-${Date.now()}`,
     invoice_id: invoice.id,
@@ -990,6 +1055,7 @@ const initiatePaymentApproval = async ({ institutionId, userId, payload, ip }) =
     payment_method: payload.payment_method || 'bank',
     transaction_ref: payload.transaction_ref || null,
     proof_reference: payload.proof_reference || null,
+    proof_url: proofUrl,
     notes: payload.notes || null,
     status: 'pending_director',
     requested_by: userId,
@@ -1070,7 +1136,10 @@ const approvePaymentApproval = async ({ institutionId, approvalId, payload, user
             amount: current.amount,
             payment_method: current.payment_method,
             transaction_ref: current.transaction_ref,
-            notes: [current.notes || null, note || null].filter(Boolean).join(' | ') || null,
+            notes:
+              [current.notes || null, note || null, current.proof_url ? `Proof: ${current.proof_url}` : null]
+                .filter(Boolean)
+                .join(' | ') || null,
           },
           ip,
         });
@@ -1142,7 +1211,10 @@ const approvePaymentApproval = async ({ institutionId, approvalId, payload, user
           amount: current.amount,
           payment_method: current.payment_method,
           transaction_ref: current.transaction_ref,
-          notes: [current.notes || null, note || null].filter(Boolean).join(' | ') || null,
+          notes:
+            [current.notes || null, note || null, current.proof_url ? `Proof: ${current.proof_url}` : null]
+              .filter(Boolean)
+              .join(' | ') || null,
         },
         ip,
       });
