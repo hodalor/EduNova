@@ -1272,18 +1272,44 @@ const createStudentInDatabase = async ({ institutionId, payload, actorId, ip }) 
         });
       }
     }
-    const nextSequence = await models.Student.count({
-      where: { },
+    const existingNumbers = await models.Student.findAll({
+      attributes: ['student_number', 'admission_number'],
       transaction,
       paranoid: false,
     });
+    const highestSuffix = (values) =>
+      values.reduce((max, value) => {
+        const match = String(value || '').match(/(\d+)\s*$/);
+        const numeric = match ? Number(match[1]) : 0;
+        return Number.isFinite(numeric) ? Math.max(max, numeric) : max;
+      }, 0);
+    const usedStudentNumbers = new Set(
+      existingNumbers.map((item) => String(item.student_number || '').toUpperCase())
+    );
+    const usedAdmissionNumbers = new Set(
+      existingNumbers.map((item) => String(item.admission_number || '').toUpperCase())
+    );
     const year = new Date().getFullYear();
-    const studentNumber =
-      payload.student_number ||
-      createSequence('EDU', new Date(year, 0, 1), nextSequence + 1, 4);
-    const admissionNumber =
-      payload.admission_number ||
-      `${String(institution.code || 'EDU').toUpperCase()}-${String(nextSequence + 1).padStart(4, '0')}`;
+    let sequence =
+      Math.max(
+        highestSuffix(existingNumbers.map((item) => item.student_number)),
+        highestSuffix(existingNumbers.map((item) => item.admission_number)),
+        existingNumbers.length
+      ) + 1;
+    let studentNumber = String(payload.student_number || '').trim();
+    if (!studentNumber || usedStudentNumbers.has(studentNumber.toUpperCase())) {
+      do {
+        studentNumber = createSequence('EDU', new Date(year, 0, 1), sequence, 4);
+        sequence += 1;
+      } while (usedStudentNumbers.has(studentNumber.toUpperCase()));
+    }
+    let admissionNumber = String(payload.admission_number || '').trim();
+    if (!admissionNumber || usedAdmissionNumbers.has(admissionNumber.toUpperCase())) {
+      do {
+        admissionNumber = `${String(institution.code || 'EDU').toUpperCase()}-${String(sequence).padStart(4, '0')}`;
+        sequence += 1;
+      } while (usedAdmissionNumbers.has(admissionNumber.toUpperCase()));
+    }
     const schoolCode = String(institution.code || 'edu').toLowerCase();
     const studentEmail =
       String(payload.email || '').trim().toLowerCase() ||
@@ -1394,7 +1420,7 @@ const createStudentInDatabase = async ({ institutionId, payload, actorId, ip }) 
       const guardianPhone = payload.guardian_phone || payload.guardianPhone || null;
       let guardianEmail =
         String(payload.guardian_email || '').trim().toLowerCase() ||
-        `parent.${studentNumber.toLowerCase()}@${schoolCode}.local`;
+        `parent.${studentNumber.toLowerCase()}.${Date.now().toString(36)}@${schoolCode}.local`;
       if (guardianEmail === studentEmail) {
         guardianEmail = `parent.${studentNumber.toLowerCase()}@${schoolCode}.local`;
       }
