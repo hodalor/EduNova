@@ -1,5 +1,5 @@
 # Deploy the React app from the repository root.
-# Tertiary frontend talks to the Render API.
+# Tertiary frontend talks to the Cloud Run API.
 [build]
   base = "frontend"
   command = "npm ci && npm run build"
@@ -9,8 +9,8 @@
   NODE_VERSION = "20"
   CI = "false"
   GENERATE_SOURCEMAP = "false"
-  REACT_APP_API_URL = "https://edunova-e4bo.onrender.com/api"
-  REACT_APP_SOCKET_URL = "https://edunova-e4bo.onrender.com"
+  REACT_APP_API_URL = "https://edunava-103256215384.europe-west1.run.app/api"
+  REACT_APP_SOCKET_URL = "https://edunava-103256215384.europe-west1.run.app"
 
 [[redirects]]
   from = "/*"
