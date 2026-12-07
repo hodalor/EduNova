@@ -43,6 +43,7 @@ export interface StudentDetail {
     value: number;
   }>;
   invoices: Array<{
+    id?: string;
     invoice_number: string;
     total: number;
     paid: number;

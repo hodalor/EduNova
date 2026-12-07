@@ -799,6 +799,7 @@ const getStudentFromDatabase = async ({ institutionId, studentId }) => {
     invoices: invoiceRows.map((item) => {
       const financeMeta = resolveInvoiceFinanceMeta({ settings, profile, invoice: item });
       return {
+        id: item.id,
         invoice_number: item.invoice_number,
         total: Number(item.total_amount || 0),
         paid: Number(item.paid_amount || 0),

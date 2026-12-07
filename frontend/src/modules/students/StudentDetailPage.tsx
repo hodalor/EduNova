@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileBadge2, PencilLine } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { eduovaApi } from '../../api/eduovaApi';
+import { getApiErrorMessage } from '../../api/axiosInstance';
 import Alert from '../../components/ui/Alert';
 import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
@@ -12,6 +14,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
+import Modal from '../../components/ui/Modal';
 import MediaUploadField from '../../components/ui/MediaUploadField';
 import PageLoader from '../../components/ui/PageLoader';
 import Select from '../../components/ui/Select';
@@ -227,7 +230,7 @@ const findStudentDocumentUrl = (documents: StudentDetail['documents'], documentI
 const StudentDetailPage = () => {
   const { studentId = 'stu-001' } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const initialTab = location.hash.replace('#', '').trim() || 'profile';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isEditing, setIsEditing] = useState(false);
@@ -253,7 +256,37 @@ const StudentDetailPage = () => {
   const [photoUrl, setPhotoUrl] = useState('');
   const [idCardFrontUrl, setIdCardFrontUrl] = useState('');
   const [idCardBackUrl, setIdCardBackUrl] = useState('');
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentForm, setPaymentForm] = useState({
+    invoiceId: '',
+    amount: '',
+    paymentMethod: 'cash',
+    paidAt: new Date().toISOString().slice(0, 10),
+    transactionRef: '',
+    notes: '',
+  });
   const { data, isLoading, isError, refetch } = useStudent(studentId);
+  const recordPayment = useMutation({
+    mutationFn: () =>
+      eduovaApi.finance.recordPayment({
+        invoice_id: paymentForm.invoiceId,
+        amount: Number(paymentForm.amount),
+        payment_method: paymentForm.paymentMethod,
+        transaction_ref: paymentForm.transactionRef || undefined,
+        paid_at: paymentForm.paidAt,
+        notes: paymentForm.notes || undefined,
+      }),
+    onSuccess: () => {
+      toast.success('Payment recorded.');
+      setPaymentOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['student', studentId] });
+      void queryClient.invalidateQueries({ queryKey: ['finance-invoices'] });
+      void queryClient.invalidateQueries({ queryKey: ['finance-payments'] });
+    },
+    onError: (error: unknown) => {
+      toast.error(getApiErrorMessage(error, 'The payment could not be recorded.'));
+    },
+  });
   const isTertiaryStudent = Boolean(data && (data.level === 'TR' || data.tertiary));
   const transcriptQuery = useQuery<TranscriptPayload>({
     queryKey: ['student-transcript', studentId],
@@ -1327,11 +1360,22 @@ const StudentDetailPage = () => {
                       : 'No outstanding balance at the moment.'}
                 </div>
                 <Button
-                  onClick={() =>
-                    navigate(
-                      `/finance?recordPayment=1&studentId=${encodeURIComponent(data.id)}#invoices`
-                    )
-                  }
+                  type="button"
+                  onClick={() => {
+                    const payable = data.invoices.filter(
+                      (invoice) => Number(invoice.net_balance ?? invoice.balance ?? 0) > 0 && invoice.id
+                    );
+                    const first = payable[0];
+                    setPaymentForm({
+                      invoiceId: first?.id || '',
+                      amount: first ? String(Number(first.net_balance ?? first.balance ?? 0)) : '',
+                      paymentMethod: 'cash',
+                      paidAt: new Date().toISOString().slice(0, 10),
+                      transactionRef: '',
+                      notes: '',
+                    });
+                    setPaymentOpen(true);
+                  }}
                 >
                   Record Payment
                 </Button>
@@ -1408,6 +1452,100 @@ const StudentDetailPage = () => {
           </div>
         </TabsContent>
       </Tabs>
+      <Modal
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        title="Record Payment"
+        description={`Record a payment for ${data.name}.`}
+      >
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!paymentForm.invoiceId) {
+              toast.error('This student has no open invoice to pay.');
+              return;
+            }
+            if (!Number(paymentForm.amount)) {
+              toast.error('Enter the amount received.');
+              return;
+            }
+            recordPayment.mutate();
+          }}
+        >
+          <Select
+            label="Invoice"
+            value={paymentForm.invoiceId}
+            onChange={(event) => {
+              const invoiceId = event.target.value;
+              const invoice = data.invoices.find((item) => item.id === invoiceId);
+              setPaymentForm((current) => ({
+                ...current,
+                invoiceId,
+                amount: invoice ? String(Number(invoice.net_balance ?? invoice.balance ?? 0)) : current.amount,
+              }));
+            }}
+          >
+            <option value="">Select invoice</option>
+            {data.invoices
+              .filter((invoice) => invoice.id)
+              .map((invoice) => (
+                <option key={invoice.id} value={invoice.id}>
+                  {invoice.invoice_number} ·{' '}
+                  {formatCurrencyAmount(
+                    invoice.currency_code || primaryCurrencyCode,
+                    Number(invoice.net_balance ?? invoice.balance ?? 0)
+                  )}{' '}
+                  balance
+                </option>
+              ))}
+          </Select>
+          <Input
+            label="Amount"
+            type="number"
+            min={0}
+            step="0.01"
+            value={paymentForm.amount}
+            onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))}
+          />
+          <Select
+            label="Payment method"
+            value={paymentForm.paymentMethod}
+            onChange={(event) => setPaymentForm((current) => ({ ...current, paymentMethod: event.target.value }))}
+          >
+            <option value="cash">Cash</option>
+            <option value="mobile_money">Mobile money</option>
+            <option value="bank">Bank transfer</option>
+            <option value="card">Card</option>
+          </Select>
+          <Input
+            label="Payment date"
+            type="date"
+            value={paymentForm.paidAt}
+            onChange={(event) => setPaymentForm((current) => ({ ...current, paidAt: event.target.value }))}
+          />
+          <Input
+            label="Reference"
+            value={paymentForm.transactionRef}
+            onChange={(event) =>
+              setPaymentForm((current) => ({ ...current, transactionRef: event.target.value }))
+            }
+          />
+          <Input
+            label="Notes"
+            value={paymentForm.notes}
+            onChange={(event) => setPaymentForm((current) => ({ ...current, notes: event.target.value }))}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setPaymentOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={recordPayment.isPending}>
+              Save payment
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

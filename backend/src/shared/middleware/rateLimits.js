@@ -2,12 +2,25 @@ const { ipKeyGenerator, rateLimit } = require('express-rate-limit');
 
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 20,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many authentication attempts. Please try again later.',
+    message: 'Too many sign-in attempts. Wait a few minutes and try again.',
+  },
+});
+
+const refreshRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many session refresh attempts. Sign in again.',
   },
 });
 
@@ -37,6 +50,7 @@ const reportGenerationRateLimiter = rateLimit({
 
 module.exports = {
   authRateLimiter,
+  refreshRateLimiter,
   generalApiRateLimiter,
   reportGenerationRateLimiter,
 };

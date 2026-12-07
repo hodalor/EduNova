@@ -28,7 +28,14 @@ const ProtectedRoute = ({ children, allowedRoles, allowedPermissions }: Protecte
   }
   if (
     allowedPermissions?.length &&
-    !allowedPermissions.some((permission) => permissions.includes(permission) || permissions.includes('*:*'))
+    !allowedPermissions.some((permission) => {
+      const [resource] = permission.split(':');
+      return (
+        permissions.includes(permission) ||
+        permissions.includes('*:*') ||
+        permissions.includes(`${resource}:*`)
+      );
+    })
   ) {
     return <Navigate to="/" replace />;
   }
