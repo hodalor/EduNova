@@ -46,7 +46,7 @@ const SuperAdminLoginPage = () => {
       }
       queryClient.clear();
       setSession(payload);
-      toast.success('Welcome to the EDUOVA control plane');
+      toast.success('Welcome to the EDUNOVA control plane');
       navigate('/super-admin');
     },
     onError: () => toast.error('Unable to sign in to the control plane.'),
@@ -54,7 +54,7 @@ const SuperAdminLoginPage = () => {
 
   return (
     <AuthLayout
-      title="Sign in to EDUOVA Super Admin"
+      title="Sign in to EDUNOVA Super Admin"
       description="Sign in with your username and password."
     >
       <form className="space-y-4" onSubmit={handleSubmit((values) => mutation.mutate(values))}>

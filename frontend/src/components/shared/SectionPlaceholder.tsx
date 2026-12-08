@@ -12,7 +12,7 @@ const SectionPlaceholder = ({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.3em] text-slate-500">
-            EDUOVA
+            EDUNOVA
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-brand-navy">{title}</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">

@@ -21,6 +21,7 @@ router.get('/parents', controller.searchParents);
 router.post('/', controller.createUser);
 router.patch('/:id', controller.updateUser);
 router.patch('/:id/access', controller.updateUserAccess);
+router.post('/:id/2fa/reset', controller.resetTwoFactor);
 router.delete('/:id', controller.deleteUser);
 
 module.exports = router;

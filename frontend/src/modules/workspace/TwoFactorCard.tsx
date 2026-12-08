@@ -62,7 +62,7 @@ const TwoFactorCard = () => {
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
           {enabled
-            ? 'Authenticator sign-in is on for this account.'
+            ? 'Authenticator sign-in is on for this account. If you lose the phone, use Email me a recovery code on the sign-in page, or ask another institution admin to turn it off under User Access Management.'
             : 'Authenticator sign-in is off. Password alone can sign in.'}
         </p>
         {!enabled && !setup ? (

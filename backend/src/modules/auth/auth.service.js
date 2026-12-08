@@ -413,12 +413,12 @@ const forgotPassword = async ({ email }) => {
 
   await sendEmail({
     to: user.email,
-    subject: 'EDUOVA password reset OTP',
+    subject: 'EDUNOVA password reset OTP',
     html: `<p>Your OTP is <strong>${otp}</strong>. Token: <strong>${token}</strong></p>`,
   });
   await sendSMS({
     to: user.phone,
-    body: `EDUOVA reset OTP: ${otp}`,
+    body: `EDUNOVA reset OTP: ${otp}`,
   });
 
   logger.info('Password reset OTP generated', { user_id: user.id });
@@ -470,7 +470,7 @@ const issueEmailVerification = async (user) => {
   await redisClient.set(`auth:verify-email:${token}`, user.id, 'EX', 24 * 60 * 60);
   await sendEmail({
     to: user.email,
-    subject: 'Verify your EDUOVA email',
+    subject: 'Verify your EDUNOVA email',
     html: `<p>Use this verification token: <strong>${token}</strong></p>`,
   });
   return token;
@@ -498,8 +498,8 @@ const setupTwoFactor = async (user) => {
     });
   }
   const secret = speakeasy.generateSecret({
-    name: `EduNOVA (${user.email})`,
-    issuer: 'EduNOVA',
+    name: `EDUNOVA (${user.email})`,
+    issuer: 'EDUNOVA',
     length: 20,
   });
   await user.update({ '2fa_secret': secret.base32, '2fa_enabled': false });
@@ -561,6 +561,109 @@ const disableTwoFactor = async ({ user, password, code }) => {
   return { success: true, enabled: false };
 };
 
+const findLoginUser = async ({ email, identity }) => {
+  const rawIdentity = String(email || identity || '').trim();
+  const loginIdentity = rawIdentity.toLowerCase();
+  let user = await models.User.findOne({
+    where: {
+      [Op.or]: [
+        { email: email || loginIdentity },
+        ...(email ? [] : [{ phone: loginIdentity }]),
+      ],
+    },
+  });
+
+  if (!user && !email && models.Student) {
+    const identityVariants = Array.from(
+      new Set([rawIdentity, rawIdentity.toUpperCase(), rawIdentity.toLowerCase()].filter(Boolean))
+    );
+    const linkedStudent = await models.Student.findOne({
+      where: {
+        [Op.or]: [
+          { student_number: { [Op.in]: identityVariants } },
+          { admission_number: { [Op.in]: identityVariants } },
+        ],
+      },
+      include: [{ model: models.User, as: 'user', required: true }],
+    }).catch(() => null);
+    user = linkedStudent?.user || null;
+  }
+
+  return { user, loginIdentity };
+};
+
+const requestTwoFactorRecovery = async ({ email, identity, password }) => {
+  const { user, loginIdentity } = await findLoginUser({ email, identity });
+  if (!user) {
+    throw Object.assign(new Error('Invalid login details.'), { status: 401 });
+  }
+  const valid = await comparePassword(password, user.password_hash);
+  if (!valid) {
+    throw Object.assign(new Error('Invalid login details.'), { status: 401 });
+  }
+  if (!user['2fa_enabled']) {
+    return { required: false, message: 'Authenticator is already off for this account.' };
+  }
+
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const token = await storeOtp({
+    purpose: 'recover-2fa',
+    userId: user.id,
+    value: otp,
+    metadata: { identity: loginIdentity },
+  });
+
+  await sendEmail({
+    to: user.email,
+    subject: 'EDUNOVA authenticator recovery code',
+    html: `<p>Use this code to turn off two-step verification: <strong>${otp}</strong>.</p>
+      <p>It expires in 10 minutes. If you did not request this, ignore the email and keep your authenticator app.</p>`,
+  }).catch((error) => {
+    logger.warn('2FA recovery email failed', { message: error.message, user_id: user.id });
+  });
+  if (user.phone) {
+    await sendSMS({
+      to: user.phone,
+      body: `EDUNOVA authenticator recovery code: ${otp}`,
+    }).catch((error) => {
+      logger.warn('2FA recovery SMS failed', { message: error.message, user_id: user.id });
+    });
+  }
+
+  logger.info('2FA recovery requested', { user_id: user.id });
+  return {
+    required: true,
+    token,
+    expires_in: 600,
+    message: 'A recovery code was sent to the email on this account.',
+  };
+};
+
+const recoverTwoFactor = async ({ email, identity, password, token, otp }) => {
+  const { user } = await findLoginUser({ email, identity });
+  if (!user) {
+    throw Object.assign(new Error('Invalid login details.'), { status: 401 });
+  }
+  const valid = await comparePassword(password, user.password_hash);
+  if (!valid) {
+    throw Object.assign(new Error('Invalid login details.'), { status: 401 });
+  }
+
+  const record = await getOtpRecord('recover-2fa', token);
+  if (!record || String(record.userId) !== String(user.id) || String(record.value) !== String(otp || '').trim()) {
+    throw Object.assign(new Error('Invalid or expired recovery code.'), { status: 400 });
+  }
+
+  await user.update({ '2fa_enabled': false, '2fa_secret': null });
+  await deleteOtpRecord('recover-2fa', token);
+  logger.info('2FA recovered and disabled', { user_id: user.id });
+  return {
+    success: true,
+    enabled: false,
+    message: 'Authenticator is off. Sign in with your password, then set it up again on a new phone.',
+  };
+};
+
 module.exports = {
   login,
   refresh,
@@ -575,4 +678,6 @@ module.exports = {
   twoFactorStatus,
   verifyTwoFactor,
   disableTwoFactor,
+  requestTwoFactorRecovery,
+  recoverTwoFactor,
 };

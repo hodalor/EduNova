@@ -1,7 +1,7 @@
 {
   "name": "eduova-backend",
   "version": "1.0.0",
-  "description": "Production-ready EDUOVA backend built with Node.js, Express, PostgreSQL, and Redis.",
+  "description": "Production-ready EDUNOVA backend built with Node.js, Express, PostgreSQL, and Redis.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

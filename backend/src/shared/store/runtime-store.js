@@ -24,8 +24,8 @@ const initialStore = {
     institutions: [
       {
         id: 'test-inst',
-        name: 'EDUOVA Academy',
-        code: 'EDUOVA',
+        name: 'EDUNOVA Academy',
+        code: 'EDUNOVA',
         education_levels: ['PR', 'JH', 'SH'],
         subscription_plan: 'enterprise',
         status: 'active',
@@ -94,7 +94,7 @@ const initialStore = {
         actor_name: 'Platform Ops',
         actor_role: 'super_admin',
         created_at: '2026-06-02T10:00:00.000Z',
-        summary: 'Onboarded EDUOVA Academy',
+        summary: 'Onboarded EDUNOVA Academy',
       },
     ],
   },

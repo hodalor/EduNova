@@ -67,7 +67,7 @@ module.exports = (sequelize) => {
   }
 
   if (!(sequelize instanceof Sequelize)) {
-    throw new Error('A Sequelize instance is required to initialize EDUOVA models.');
+    throw new Error('A Sequelize instance is required to initialize EDUNOVA models.');
   }
 
   const models = {};

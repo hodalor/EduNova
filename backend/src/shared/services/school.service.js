@@ -10,7 +10,7 @@ const resolveModels = (passed) => {
   return registry || {};
 };
 
-const schoolName = () => process.env.SCHOOL_NAME || 'EDUOVA';
+const schoolName = () => process.env.SCHOOL_NAME || 'EDUNOVA';
 
 const ensureSchool = async ({ transaction } = {}) => {
   const models = resolveModels();

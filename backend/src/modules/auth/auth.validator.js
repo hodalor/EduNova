@@ -35,4 +35,16 @@ module.exports = {
     password: Joi.string().required(),
     code: Joi.string().length(6).required(),
   }),
+  twoFactorRecoveryRequest: Joi.object({
+    email: Joi.string().email().optional(),
+    identity: Joi.alternatives().try(Joi.string().email(), Joi.string().min(3)).optional(),
+    password: Joi.string().min(8).required(),
+  }).xor('email', 'identity'),
+  twoFactorRecover: Joi.object({
+    email: Joi.string().email().optional(),
+    identity: Joi.alternatives().try(Joi.string().email(), Joi.string().min(3)).optional(),
+    password: Joi.string().min(8).required(),
+    token: Joi.string().required(),
+    otp: Joi.string().length(6).required(),
+  }).xor('email', 'identity'),
 };

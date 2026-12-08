@@ -70,7 +70,7 @@ const StudentIdPdf = ({
   <Document>
     <Page size="A7" style={styles.page}>
       <View style={styles.card}>
-        <Text style={styles.brand}>EDUOVA</Text>
+        <Text style={styles.brand}>EDUNOVA</Text>
         <Text style={styles.title}>Student Identity Card</Text>
         <View style={styles.body}>
           <Text style={styles.label}>Student</Text>
@@ -150,7 +150,7 @@ const StudentIDCard = () => {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.4em] text-brand-gold">EDUOVA</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.4em] text-brand-gold">EDUNOVA</p>
                 <h2 className="mt-3 text-2xl font-semibold text-brand-navy">Student Identity Card</h2>
                 <p className="mt-2 text-sm text-slate-500">{schoolName}</p>
               </div>

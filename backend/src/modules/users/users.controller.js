@@ -67,6 +67,19 @@ module.exports = {
       data,
     });
   },
+  resetTwoFactor: async (req, res) => {
+    const data = await usersService.resetTwoFactor({
+      institutionId: req.institutionId,
+      userId: req.params.id,
+      actorId: req.user.id,
+      ip: req.ip,
+    });
+
+    res.status(200).json({
+      success: true,
+      data,
+    });
+  },
   searchParents: wrap((req) =>
     usersService.searchParents({
       institutionId: req.institutionId,

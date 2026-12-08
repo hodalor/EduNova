@@ -13,6 +13,8 @@ router.post('/refresh', refreshRateLimiter, controller.refresh);
 router.post('/forgot-password', authRateLimiter, controller.forgotPassword);
 router.post('/reset-password', authRateLimiter, controller.resetPassword);
 router.post('/verify-email', authRateLimiter, controller.verifyEmail);
+router.post('/2fa/recover/request', authRateLimiter, controller.requestTwoFactorRecovery);
+router.post('/2fa/recover', authRateLimiter, controller.recoverTwoFactor);
 
 router.use(authenticate, resolveInstitution, institutionGuard);
 router.post('/logout', controller.logout);

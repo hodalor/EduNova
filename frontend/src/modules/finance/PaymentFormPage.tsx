@@ -144,7 +144,7 @@ const PaymentFormPage = () => {
         <Card title="Receipt Preview" description="Review the receipt before submitting or printing.">
           <div ref={receiptRef} className="space-y-4 rounded-3xl bg-slate-50 p-5">
             <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-brand-gold">EDUOVA</p>
+              <p className="text-xs uppercase tracking-[0.16em] text-brand-gold">EDUNOVA</p>
               <h3 className="mt-2 text-xl font-semibold text-brand-navy">Receipt Preview</h3>
             </div>
             <div className="space-y-2 text-sm text-slate-600">

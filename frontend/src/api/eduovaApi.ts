@@ -270,6 +270,14 @@ export const eduovaApi = {
       (await axiosInstance.post('/auth/2fa/verify', { code })).data.data,
     twoFactorDisable: async (payload: { password: string; code: string }) =>
       (await axiosInstance.post('/auth/2fa/disable', payload)).data.data,
+    requestTwoFactorRecovery: async (payload: { identity: string; password: string }) =>
+      (await authApi.post('/auth/2fa/recover/request', payload)).data.data,
+    recoverTwoFactor: async (payload: {
+      identity: string;
+      password: string;
+      token: string;
+      otp: string;
+    }) => (await authApi.post('/auth/2fa/recover', payload)).data.data,
     superAdminLogin: async (payload: {
       identity: string;
       password: string;
@@ -694,6 +702,8 @@ export const eduovaApi = {
     updateAccess: async (id: string, payload: Record<string, unknown>) =>
       (await axiosInstance.patch(`/v1/users/${id}/access`, payload)).data.data,
     delete: async (id: string) => (await axiosInstance.delete(`/v1/users/${id}`)).data.data,
+    resetTwoFactor: async (id: string) =>
+      (await axiosInstance.post(`/v1/users/${id}/2fa/reset`)).data.data,
     searchParents: async (search: string, limit = 20) =>
       (
         await axiosInstance.get('/v1/users/parents', {

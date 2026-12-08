@@ -53,7 +53,7 @@ const schema = Joi.object({
       }
       return value;
     })
-    .default('https://eduova.netlify.app'),
+    .default('https://edunovazm.netlify.app'),
   CORS_ORIGINS: Joi.string().allow('').optional(),
   MOBILE_API_KEY: Joi.string().required(),
   ZANACO_BILLER_ID: Joi.string().allow('').optional(),

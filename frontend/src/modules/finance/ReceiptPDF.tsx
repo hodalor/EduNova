@@ -88,7 +88,7 @@ const ReceiptPDF = ({
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.brand}>EDUOVA ACADEMY</Text>
+          <Text style={styles.brand}>EDUNOVA ACADEMY</Text>
           <Text style={styles.title}>Official Payment Receipt</Text>
         </View>
 

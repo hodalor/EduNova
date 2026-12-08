@@ -4,8 +4,8 @@ const request = require('supertest');
 
 const mockInstitution = {
   id: '11111111-1111-1111-1111-111111111111',
-  code: 'EDUOVA',
-  name: 'EDUOVA Academy',
+  code: 'EDUNOVA',
+  name: 'EDUNOVA Academy',
 };
 
 const mockUsers = [
@@ -135,7 +135,7 @@ describe('Auth routes', () => {
     const app = createApp();
 
     const response = await request(app).post('/api/auth/login').send({
-      institution_code: 'EDUOVA',
+      institution_code: 'EDUNOVA',
       identity: 'parent@eduova.test',
       password: 'correct-password',
     });
@@ -150,7 +150,7 @@ describe('Auth routes', () => {
     const app = createApp();
 
     const response = await request(app).post('/api/auth/login').send({
-      institution_code: 'EDUOVA',
+      institution_code: 'EDUNOVA',
       identity: 'parent@eduova.test',
       password: 'wrong-password',
     });
@@ -167,7 +167,7 @@ describe('Auth routes', () => {
       const response = await request(app)
         .post('/api/auth/login')
         .send({
-          institution_code: 'EDUOVA',
+          institution_code: 'EDUNOVA',
           identity: 'parent@eduova.test',
           password: 'wrong-password',
         });
@@ -177,7 +177,7 @@ describe('Auth routes', () => {
     const lockedResponse = await request(app)
       .post('/api/auth/login')
       .send({
-        institution_code: 'EDUOVA',
+        institution_code: 'EDUNOVA',
         identity: 'parent@eduova.test',
         password: 'wrong-password',
       });

@@ -48,7 +48,7 @@ const AuditLogPage = () => {
     <div className="space-y-6">
       <PageHeader
         title="Platform Audit Trail"
-        description="Filter super-admin writes and lifecycle actions across the EDUOVA control plane."
+        description="Filter super-admin writes and lifecycle actions across the EDUNOVA control plane."
       />
 
       <Card title="Filters" description="Restrict platform log visibility by action or resource type.">

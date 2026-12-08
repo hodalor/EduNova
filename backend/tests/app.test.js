@@ -11,6 +11,6 @@ describe('GET /api/v1/health', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body.success).toBe(true);
-    expect(response.body.message).toBe('EDUOVA backend is healthy.');
+    expect(response.body.message).toBe('EDUNOVA backend is healthy.');
   });
 });

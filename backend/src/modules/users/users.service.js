@@ -57,6 +57,7 @@ const serializeRuntimeUser = (item) => ({
   date_joined: item.date_joined,
   is_active: item.is_active,
   status: item.status || (item.is_active ? 'active' : 'inactive'),
+  two_factor_enabled: Boolean(item.two_factor_enabled || item['2fa_enabled']),
   custom_permissions: normalizeCustomPermissions(item.custom_permissions),
   permissions: getPermissionsForRole(item.role).concat(normalizeCustomPermissions(item.custom_permissions)),
 });
@@ -108,6 +109,7 @@ const listUsersFromDatabase = async ({ institutionId, role }) => {
         date_joined: user.staffProfile?.date_joined || null,
         is_active: user.is_active,
         status: user.is_active ? 'active' : 'inactive',
+        two_factor_enabled: Boolean(user['2fa_enabled']),
         custom_permissions: customPermissions,
         permissions: getPermissionsForRole(user.role).concat(customPermissions),
       };
@@ -661,6 +663,44 @@ const searchParents = async ({ institutionId, search, limit }) => {
   return searchParentsFromRuntime({ institutionId, search, limit });
 };
 
+const resetTwoFactor = async ({ institutionId, userId, actorId, ip }) => {
+  if (String(userId) === String(actorId)) {
+    throw Object.assign(
+      new Error('Use Settings to turn off your own authenticator, or recover it from the sign-in page.'),
+      { statusCode: 400 }
+    );
+  }
+
+  if (models.User) {
+    const user = await models.User.findByPk(userId);
+    if (!user || !allowedRoles.includes(user.role)) {
+      throw Object.assign(new Error('User not found.'), { statusCode: 404 });
+    }
+    if (!user['2fa_enabled'] && !user['2fa_secret']) {
+      return { id: user.id, two_factor_enabled: false, reset: false };
+    }
+    await user.update({ '2fa_enabled': false, '2fa_secret': null });
+    await logAudit({
+      userId: actorId,
+      action: 'UPDATE',
+      resourceType: 'user_two_factor',
+      resourceId: user.id,
+      newValues: { two_factor_enabled: false, reset_by: actorId },
+      ip,
+    });
+    return { id: user.id, two_factor_enabled: false, reset: true };
+  }
+
+  const account = store.users.accounts.find((item) => String(item.id) === String(userId));
+  if (!account) {
+    throw Object.assign(new Error('User not found.'), { statusCode: 404 });
+  }
+  account.two_factor_enabled = false;
+  account['2fa_enabled'] = false;
+  account['2fa_secret'] = null;
+  return { id: account.id, two_factor_enabled: false, reset: true };
+};
+
 module.exports = {
   listUsers,
   createUser,
@@ -668,4 +708,5 @@ module.exports = {
   updateUserAccess,
   deleteUser,
   searchParents,
+  resetTwoFactor,
 };

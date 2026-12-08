@@ -540,7 +540,7 @@ export const Topbar = () => {
   const title =
     financeSettings?.branding?.letterhead_name ||
     activeInstitution?.name ||
-    'EDUOVA';
+    'EDUNOVA';
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -628,7 +628,7 @@ export const AuthLayout = ({
   <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
     <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white px-6 py-8 shadow-xl sm:px-8">
       <p className="text-center text-xs font-semibold uppercase tracking-[0.42em] text-brand-gold">
-        EDUOVA
+        EDUNOVA
       </p>
       {title ? (
         <h1 className="mt-4 text-center text-2xl font-semibold text-brand-navy">{title}</h1>

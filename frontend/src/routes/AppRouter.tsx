@@ -74,7 +74,7 @@ const Loader = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-brand-mist text-brand-navy">
       <div className="rounded-2xl border border-brand-line bg-white px-6 py-4 shadow-panel">
-        Loading EDUOVA...
+        Loading EDUNOVA...
       </div>
     </div>
   );

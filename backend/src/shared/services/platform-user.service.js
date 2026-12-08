@@ -16,7 +16,7 @@ const buildPlatformSettings = (settings = {}) => ({
 });
 
 const buildPlatformInstitutionPayload = () => ({
-  name: 'EDUOVA',
+  name: 'EDUNOVA',
   is_active: true,
   settings: buildPlatformSettings(),
 });
@@ -49,7 +49,7 @@ const ensurePlatformInstitution = async ({ transaction } = {}) => {
   return models.Institution.create(
     {
       ...buildPlatformInstitutionPayload(),
-      name: process.env.SCHOOL_NAME || 'EDUOVA',
+      name: process.env.SCHOOL_NAME || 'EDUNOVA',
     },
     { transaction }
   );

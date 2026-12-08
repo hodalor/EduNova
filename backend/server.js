@@ -45,7 +45,7 @@ const startServer = async () => {
     communicationService.registerEventSubscribers();
 
     server.listen(env.PORT, '0.0.0.0', () => {
-      logger.info(`EDUOVA backend listening on 0.0.0.0:${env.PORT}`);
+      logger.info(`EDUNOVA backend listening on 0.0.0.0:${env.PORT}`);
     });
   } catch (error) {
     logger.error('Failed to bootstrap server', { error: error.message });

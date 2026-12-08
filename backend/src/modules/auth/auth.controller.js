@@ -59,6 +59,18 @@ const createAuthController = (validators) => ({
         ...validate(validators.twoFactorDisable, req.body),
       }),
     }),
+  requestTwoFactorRecovery: async (req, res) =>
+    res.json({
+      success: true,
+      data: await authService.requestTwoFactorRecovery(
+        validate(validators.twoFactorRecoveryRequest, req.body)
+      ),
+    }),
+  recoverTwoFactor: async (req, res) =>
+    res.json({
+      success: true,
+      data: await authService.recoverTwoFactor(validate(validators.twoFactorRecover, req.body)),
+    }),
 });
 
 module.exports = createAuthController;

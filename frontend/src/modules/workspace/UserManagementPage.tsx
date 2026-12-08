@@ -58,6 +58,7 @@ interface ManagedUserRow {
   employment_type: 'full_time' | 'part_time' | 'contract';
   date_joined: string;
   status: string;
+  two_factor_enabled?: boolean;
   custom_permissions?: string[];
 }
 
@@ -84,6 +85,7 @@ const UserManagementPage = () => {
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState<ManagedUserRow | null>(null);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<ManagedUserRow | null>(null);
+  const [confirmResetTwoFactor, setConfirmResetTwoFactor] = useState<ManagedUserRow | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['user-management-users'],
     queryFn: eduovaApi.users.list,
@@ -112,6 +114,16 @@ const UserManagementPage = () => {
       await refreshUsers();
     },
     onError: () => toast.error('Unable to delete this user.'),
+  });
+
+  const resetTwoFactor = useMutation({
+    mutationFn: (id: string) => eduovaApi.users.resetTwoFactor(id),
+    onSuccess: async () => {
+      toast.success('Authenticator turned off for that account.');
+      setConfirmResetTwoFactor(null);
+      await refreshUsers();
+    },
+    onError: () => toast.error('Unable to turn off authenticator for this user.'),
   });
 
   const {
@@ -255,15 +267,18 @@ const UserManagementPage = () => {
           {
             header: 'Status',
             cell: ({ row }) => (
-              <Badge variant={row.original.status === 'active' ? 'success' : 'pending'}>
-                {row.original.status}
-              </Badge>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant={row.original.status === 'active' ? 'success' : 'pending'}>
+                  {row.original.status}
+                </Badge>
+                {row.original.two_factor_enabled ? <Badge variant="info">2FA on</Badge> : null}
+              </div>
             ),
           },
           {
             header: 'Actions',
             cell: ({ row }) => (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -272,6 +287,16 @@ const UserManagementPage = () => {
                 >
                   Edit
                 </Button>
+                {row.original.two_factor_enabled ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<ShieldCheck className="h-4 w-4" />}
+                    onClick={() => setConfirmResetTwoFactor(row.original)}
+                  >
+                    Turn off 2FA
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
                   variant="secondary"
@@ -407,6 +432,25 @@ const UserManagementPage = () => {
           }
         }}
         confirmLabel="Delete User"
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmResetTwoFactor)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmResetTwoFactor(null);
+          }
+        }}
+        title="Turn off authenticator"
+        description={`Turn off two-step verification for ${confirmResetTwoFactor?.first_name || ''} ${
+          confirmResetTwoFactor?.last_name || ''
+        }? They can sign in with only their password and set up a new authenticator afterwards.`}
+        onConfirm={() => {
+          if (confirmResetTwoFactor) {
+            resetTwoFactor.mutate(confirmResetTwoFactor.id);
+          }
+        }}
+        confirmLabel="Turn off 2FA"
       />
     </div>
   );
